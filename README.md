@@ -14,12 +14,20 @@ The page opens in **Highlight changes**. Switching sectors or choosing your own 
 2. Add **#156-lyman** to the hosted page URL. The page loads that pair and calculates its alignment in the reader’s browser. Check that roads and towns stay put when you switch dates.
 3. Link the screenshot or a caption in the post to that URL. Use a fresh issue number each week so earlier links keep working. These direct links do not change the five example buttons.
 
+## Build a local collection
+
+Open **Compare your own maps**, choose the earlier and later images and enter an optional area name. Choose **Add pair & compare**, then **Add another pair** for each additional area. A blank name defaults to the later filename without its extension. Use the buttons under **My maps** to switch pairs, rename the selected pair or remove it from the collection.
+
+**Save PNG** uses the pair name, local export date and display mode, for example `North-sector_2026-12-24_highlights.png`.
+
+**Save collection** downloads a standalone HTML file containing every local pair, including the original images and their metadata. Open it in a browser to use those pairs offline or add more. Save again after editing. Unsaved changes are lost when the tab closes or reloads. **Download HTML** always gives you a clean tool without your images.
+
 ## Use it offline
 
 Download [index.html](https://github.com/AdamColligan/ISW_map_compare/raw/refs/heads/main/index.html) and open it in a browser. No installation or build step is needed. All comparison runs locally. The tool does not upload the images.
 
 1. Choose the earlier and later screenshots. Use the same map style, similar zoom and plenty of overlap. Different crops are fine.
-2. Select **Compare**. Hold **Hold for earlier** or **Hold for later** to check that towns and roads stay aligned.
+2. Select **Add pair & compare**. Hold **Hold for earlier** or **Hold for later** to check that towns and roads stay aligned.
 3. Select **Paired close-ups** to inspect individual changes. Try **Fine** for smaller changes or **Large changes** to reduce noise.
 4. Select **Save PNG** to export the current view. **Download HTML** saves the tool without your images or results.
 

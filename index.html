@@ -27,6 +27,23 @@ details{border-block:1px solid #c8d6cc;margin:16px 0}summary{cursor:pointer;padd
 #key{margin:10px 0}#key:empty{display:none}
 #foot{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 @media(max-width:680px){h1{font-size:30px}#sectors a{flex:auto;text-align:center;padding:10px 8px}#controls{gap:6px}#controls select{min-width:0;max-width:100%}#share{font-size:14px}nav strong{font-size:19px}#examples{margin-top:10px}}
+#collection{margin-top:18px;border-top:1px solid #c8d6cc}
+#pairs,.actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+#pairs button,.line{background:white;color:#125c53;border:1px solid #9ebcb4;overflow-wrap:anywhere}
+#pairs button[aria-pressed=true],#pairs button:hover{background:#125c53;color:white}
+#collection nav{margin-top:12px}
+#collection small{margin-top:6px}
+#remove{color:#953527}
+#own input[type=text],#editName{font:16px system-ui;border:1px solid #adc5bc;border-radius:6px;padding:10px;color:#173634}
+#form label{min-width:0}
+#form section{align-items:stretch}
+#form section label{flex:1 1 260px}
+#form .entry{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+#form .entry label{padding:0;border:none;background:none;flex:1 1 245px}
+#editName{flex:1;min-width:150px;margin:0}
+#status{overflow-wrap:anywhere}
+#note:empty{display:none}
+@media(max-width:680px){#pairs button{flex:auto}.actions button{flex:auto}#form .entry label{flex-basis:100%}}
 </style>
 <main id=app>
 <!--
@@ -51,13 +68,25 @@ PERFORMANCE OF THIS SOFTWARE.
 <nav><strong id=issue>Weekly update #155</strong><button id=share>Copy comparison link</button></nav>
 <p><span id=credit>24 December 2026 · <a href="https://khorne209.substack.com/p/russia-attempts-large-scale-armored">Original report</a> · </span>Maps by the <a href="https://storymaps.arcgis.com/stories/36a7f6a6f5a9448496de641cf64bd375">Institute for the Study of War</a></p>
 <div id=sectors role=group aria-label="Map examples"></div></div>
-<details id=own open><summary>Compare your own maps</summary>
+<div id=collection hidden>
+<nav><strong>My maps</strong><button id=pack class=line>Save collection</button></nav>
+<div id=pairs role=group aria-label="My map pairs"></div>
+<div id=editBar class=actions hidden><button class=line id=rename>Rename</button><button class=line id=remove>Remove</button></div>
+<form id=edit class=actions hidden><input type=text id=editName aria-label="New pair name" maxlength=100 required><button>Save name</button><button type=button class=line id=cancel>Cancel</button></form>
+<small>Pairs stay in this tab until you reload or close it. Save collection downloads an offline HTML file with all your original images and names.</small>
+<small id=note role=status></small>
+</div>
+<details id=own open><summary id=addLabel>Compare your own maps</summary>
+<form id=form>
 <p>Choose overlapping screenshots at similar zoom. Your files stay on this device.</p>
-<section><label>1 &nbsp; Earlier map<input type=file accept="image/*" id=a></label><label>2 &nbsp; Later map<input type=file accept="image/*" id=b></label><button id=go>Compare</button></section></details>
+<section><label>1 &nbsp; Earlier map<input type=file accept="image/*" id=a required></label><label>2 &nbsp; Later map<input type=file accept="image/*" id=b required></label></section>
+<div class=entry><label>Area or pair name (optional)<input type=text id=area maxlength=100 placeholder="Uses the later filename"></label><button id=go>Add pair &amp; compare</button></div>
+<small id=error role=alert></small>
+</form></details>
 <div id=status aria-live=polite>If the picker won’t open, open this page in Chrome.</div>
 <section id=controls hidden><select id=view aria-label="Display"><option selected>Highlight changes</option><option>Later</option><option>Earlier</option><option>Changes only</option><option>Paired close-ups</option><option>Swipe to compare</option></select><div class=holds><button id=blink disabled>Hold for earlier</button><button id=later disabled>Hold for later</button></div><button id=save disabled>Save PNG</button><select id=size aria-label="Detection threshold"><option value=26>Standard</option><option value=6>Fine</option><option value=110>Large changes</option></select></section>
 <div id=page><canvas id=out width=1 height=0></canvas><div id=wipe hidden role=slider tabindex=0 aria-label="Percentage showing the earlier map" aria-valuemin=0 aria-valuemax=100 aria-valuenow=50></div></div><div id=key></div>
-<small>Check that roads and towns stay still when switching dates. Each marker shows the dominant earlier → later fill in that patch. Mixed colors and stripes can be ambiguous. Colors describe the map only. Thin edges and tiny patches may be missed. Labels, water, hatching and map corrections can cause false positives. Confirm each change before publishing. Credit ISW and preserve the original basemap credits.</small><div id=foot><button id=html>Download HTML</button><small>Standalone copy of the tool, for local images. Report examples require the online version.</small></div></main>
+<small>Check that roads and towns stay still when switching dates. Each marker shows the dominant earlier → later fill in that patch. Mixed colors and stripes can be ambiguous. Colors describe the map only. Thin edges and tiny patches may be missed. Labels, water, hatching and map corrections can cause false positives. Confirm each change before publishing. Credit ISW and preserve the original basemap credits.</small><div id=foot><button id=html>Download HTML</button><small>Empty tool for offline use. No images or pair names included.</small></div></main>
 <script>
 const originalPage='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Map Compare</title>'+document.getElementById('theme').outerHTML+'</head><body>'+document.getElementById('app').outerHTML+'<script>'+document.currentScript.textContent+'< /script></body></html>'.replace('< /','</');
 
@@ -168,10 +197,44 @@ const reports={
  '155-velyka-novosilka':{title:'Velyka Novosilka',file:'vely',fit:[1.026,7.25,-65.125,2.17]},
  '155-preobrazhenka':{title:'Preobrazhenka',file:'preo',fit:[1.0205,-18.375,-10.375,2.2]}
 }
-const hosted=/^https?:$/.test(location.protocol)
+const embedded=document.getElementById('savedPairs')
+const hosted=!embedded&&/^https?:$/.test(location.protocol)
+const localIDs=[]
+let serial=0
+function showLocal(){
+ $('note').textContent=''
+ const local=reports[active]?.files
+ $('collection').hidden=!localIDs.length
+ $('editBar').hidden=!local
+ $('edit').hidden=true
+ $('addLabel').textContent=localIDs.length?'Add another pair':'Compare your own maps'
+ $('pairs').replaceChildren()
+ for(const id of localIDs){
+  const button=document.createElement('button')
+  button.textContent=reports[id].title
+  button.setAttribute('aria-pressed',String(active===id))
+  button.onclick=()=>openLocal(id)
+  $('pairs').append(button)
+ }
+}
+function addLocal(title,files,fit){
+ const id='local:'+ ++serial
+ const base=title.trim()||'Pair '+serial
+ let name=base,n=2
+ while(localIDs.some(k=>reports[k].title===name))name=base+' ('+(n++)+')'
+ reports[id]={title:name,files,fit}
+ localIDs.push(id)
+ return id
+}
+function openLocal(id){
+ if(hosted&&location.hash)history.replaceState(null,'',location.pathname+location.search)
+ $('own').open=false
+ return run(id)
+}
 function selectSource(id){
  active=id
- $('share').hidden=!id
+ showLocal()
+ $('share').hidden=!id||!!reports[id]?.files
  const extra=reports[id]?.extra
  $('issue').textContent='Weekly update #'+(extra?id.split('-')[0]:'155')
  $('credit').hidden=!!extra
@@ -187,20 +250,120 @@ async function run(id){
  $('status').textContent=report?'Loading '+report.title+'…':'Aligning…'
  let imgs=[]
  try{
- const files=report?await Promise.all(['old','new'].map(async date=>{
+ const files=report.files||await Promise.all(['old','new'].map(async date=>{
  const response=await fetch('examples/'+id.split('-')[0]+'/'+report.file+'-'+date+'.png')
  if(!response.ok)throw Error('Map unavailable')
  return response.blob()
- })):[$('a').files[0],$('b').files[0]]
+ }))
  if(files.some(f=>!f))throw Error('Select both images first.')
  for(const file of files)imgs.push(await createImageBitmap(file))
- if(seq===generation)compare(...imgs.map(sample),report?.fit)
- }catch(e){if(seq===generation){reset();$('status').textContent=report?'Could not load or align this pair. Check the link or choose your own maps.':e.message}}
+ if(seq!==generation)return
+ const [A,B]=imgs.map(sample)
+ const fit=report.fit||register(A,B)
+ compare(A,B,fit)
+ report.fit=fit
+ return true
+ }catch(e){if(seq===generation){reset();$('status').textContent=report.files?e.message:'Could not load or align this pair. Check the link or choose your own maps.'}}
  finally{imgs.forEach(im=>im.close())}
 }
-function localMode(){if(active&&hosted)history.replaceState(null,'',location.pathname+location.search);selectSource('');reset()}
-$('a').onchange=$('b').onchange=localMode
-$('go').onclick=()=>{localMode();run('')}
+$('form').onsubmit=async e=>{
+ e.preventDefault()
+ if($('go').disabled)return
+ const files=[$('a').files[0],$('b').files[0]]
+ if(files.some(f=>!f))return
+ const title=$('area').value.trim()||files[1].name.replace(/\.[^.]+$/,'').slice(0,100)
+ const before=active
+ const id=addLocal(title,files)
+ $('error').textContent=''
+ $('go').disabled=true
+ try{
+  const ok=await openLocal(id)
+  if(ok){$('form').reset();return}
+  if(ok===undefined&&active!==id)return
+  const reason=$('status').textContent
+  localIDs.splice(localIDs.indexOf(id),1)
+  delete reports[id]
+  if(before&&reports[before])await run(before)
+  else selectSource('')
+  $('own').open=true
+  $('error').textContent=reason
+ }finally{$('go').disabled=false}
+}
+$('rename').onclick=()=>{
+ $('editBar').hidden=true
+ $('edit').hidden=false
+ $('editName').setCustomValidity('')
+ $('editName').value=reports[active].title
+ $('editName').select()
+}
+$('cancel').onclick=showLocal
+$('edit').onsubmit=e=>{
+ e.preventDefault()
+ const title=$('editName').value.trim()
+ if(!title||localIDs.some(k=>k!==active&&reports[k].title===title)){
+  $('editName').setCustomValidity('Choose a nonempty, distinct name.')
+  $('editName').reportValidity()
+  return
+ }
+ reports[active].title=title
+ showLocal()
+ draw()
+}
+$('editName').oninput=()=>$('editName').setCustomValidity('')
+$('remove').onclick=()=>{
+ const i=localIDs.indexOf(active)
+ if(i<0||!confirm('Remove “'+reports[active].title+'” from this tab? The original files will stay on your device.'))return
+ localIDs.splice(i,1)
+ delete reports[active]
+ if(localIDs.length)openLocal(localIDs[Math.min(i,localIDs.length-1)])
+ else{reset();selectSource('');$('own').open=true}
+}
+function today(){
+ const d=new Date()
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+}
+function pngName(){
+ const base=(reports[active]?.title||'Map').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}._-]+/gu,'-').replace(/^[.-]+|[.-]+$/g,'').slice(0,65)||'Map'
+ const view=['highlights','later','earlier','changes','close-ups','swipe'][$('view').selectedIndex]
+ return base+'_'+today()+'_'+view+'.png'
+}
+function download(blob,filename){
+ const a=document.createElement('a')
+ a.download=filename
+ a.href=URL.createObjectURL(blob)
+ document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+function encodeFile(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader()
+  reader.onload=()=>resolve(reader.result.split(',')[1])
+  reader.onerror=()=>reject(reader.error)
+  reader.readAsDataURL(file)
+ })
+}
+$('pack').onclick=async()=>{
+ const snapshot=localIDs.map(id=>({...reports[id]}))
+ $('pack').disabled=true
+ $('note').textContent='Preparing offline copy…'
+ try{
+  const data=[]
+  for(const {title,fit,files} of snapshot)data.push({title,fit,images:await Promise.all(files.map(encodeFile))})
+  const safe=JSON.stringify(data).replace(/</g,'\\u003c')
+  const insert='<script type="application/json" id="savedPairs">'+safe+'<'+ '/script>'
+  const html=originalPage.replace('<body>',()=>'<body>'+insert)
+  download(new Blob([html],{type:'text/html;charset=utf-8'}),'Map-collection_'+today()+'.html')
+  $('note').textContent='Download requested for '+snapshot.length+(snapshot.length===1?' pair.':' pairs.')
+ }catch(e){$('note').textContent='Could not save the collection. Check that the original files are still available.'}
+ finally{$('pack').disabled=false}
+}
+if(embedded){
+ for(const row of JSON.parse(embedded.textContent)){
+  const files=row.images.map(str=>new Blob([Uint8Array.from(atob(str),ch=>ch.charCodeAt(0))]))
+  addLocal(row.title,files,row.fit)
+ }
+ if(localIDs.length)openLocal(localIDs[0])
+}
 if(hosted){
  $('examples').hidden=false
  for(const [id,r] of Object.entries(reports)){
@@ -238,12 +401,9 @@ for(const [id,mode] of [['blink',2],['later',1]]){
  button.oncontextmenu=e=>e.preventDefault()
  window.addEventListener('blur',stop)
 }
-$('html').onclick=()=>{
- const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob([originalPage],{type:'text/html;charset=utf-8'}))
- link.download='MapCompare.html'
- document.body.append(link);link.click();link.remove()
- setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+$('html').onclick=()=>download(new Blob([originalPage],{type:'text/html;charset=utf-8'}),'MapCompare.html')
+$('save').onclick=()=>{
+ const name=pngName()
+ out.toBlob(blob=>{if(blob)download(blob,name)},'image/png')
 }
-$('save').onclick=()=>{let a=document.createElement('a');a.download='map-comparison.png';out.toBlob(blob=>{a.href=URL.createObjectURL(blob);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)})}
 </script>
