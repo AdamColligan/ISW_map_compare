@@ -46,7 +46,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 -->
 <h1>Map Compare</h1>
-<p>Compare two ISW maps. Drag across the map to reveal the earlier or later view, or highlight changes in shading.</p>
+<p>Compare two ISW maps. The numbered markers show possible changes in shading. Choose Swipe to compare for a draggable divider.</p>
 <div id=examples hidden>
 <nav><strong id=issue>Weekly update #155</strong><button id=share>Copy comparison link</button></nav>
 <p><span id=credit>24 December 2026 · <a href="https://khorne209.substack.com/p/russia-attempts-large-scale-armored">Original report</a> · </span>Maps by the <a href="https://storymaps.arcgis.com/stories/36a7f6a6f5a9448496de641cf64bd375">Institute for the Study of War</a></p>
@@ -55,7 +55,7 @@ PERFORMANCE OF THIS SOFTWARE.
 <p>Choose overlapping screenshots at similar zoom. Your files stay on this device.</p>
 <section><label>1 &nbsp; Earlier map<input type=file accept="image/*" id=a></label><label>2 &nbsp; Later map<input type=file accept="image/*" id=b></label><button id=go>Compare</button></section></details>
 <div id=status aria-live=polite>If the picker won’t open, open this page in Chrome.</div>
-<section id=controls hidden><select id=view aria-label="Display"><option>Highlight changes</option><option>Later</option><option>Earlier</option><option>Changes only</option><option>Paired close-ups</option><option>Swipe to compare</option></select><div class=holds><button id=blink disabled>Hold for earlier</button><button id=later disabled>Hold for later</button></div><button id=save disabled>Save PNG</button><select id=size aria-label="Detection threshold"><option value=26>Standard</option><option value=6>Fine</option><option value=110>Large changes</option></select></section>
+<section id=controls hidden><select id=view aria-label="Display"><option selected>Highlight changes</option><option>Later</option><option>Earlier</option><option>Changes only</option><option>Paired close-ups</option><option>Swipe to compare</option></select><div class=holds><button id=blink disabled>Hold for earlier</button><button id=later disabled>Hold for later</button></div><button id=save disabled>Save PNG</button><select id=size aria-label="Detection threshold"><option value=26>Standard</option><option value=6>Fine</option><option value=110>Large changes</option></select></section>
 <div id=page><canvas id=out width=1 height=0></canvas><div id=wipe hidden role=slider tabindex=0 aria-label="Percentage showing the earlier map" aria-valuemin=0 aria-valuemax=100 aria-valuenow=50></div></div><div id=key></div>
 <small>Check that roads and towns stay still when switching dates. Each marker shows the dominant earlier → later fill in that patch. Mixed colors and stripes can be ambiguous. Colors describe the map only. Thin edges and tiny patches may be missed. Labels, water, hatching and map corrections can cause false positives. Confirm each change before publishing. Credit ISW and preserve the original basemap credits.</small><div id=foot><button id=html>Download HTML</button><small>Standalone copy of the tool, for local images. Report examples require the online version.</small></div></main>
 <script>
@@ -184,7 +184,6 @@ function selectSource(id){
 async function run(id){
  reset();selectSource(id)
  const seq=generation,report=reports[id]
- $('view').selectedIndex=report?5:0
  $('status').textContent=report?'Loading '+report.title+'…':'Aligning…'
  let imgs=[]
  try{
