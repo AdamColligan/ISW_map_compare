@@ -1,0 +1,135 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Map Compare • Weekly changes</title>
+<style id=theme>
+body{margin:24px auto;padding:0 3%;max-width:1160px;font:16px/1.45 system-ui;color:#173744;background:#f2f6f6}
+h1{margin:0;letter-spacing:-1px}p{margin:6px 0 16px}section{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:12px 0}label{font-weight:600;background:white;padding:12px;border-radius:8px;flex:1}input{display:block;max-width:100%;margin-top:6px}button,select,input::file-selector-button{background:#115669;color:white;border:none;border-radius:6px;padding:10px;font:inherit;cursor:pointer}button:disabled{opacity:.42}canvas{width:100%;display:block}small{color:#46616a}#status{font-weight:600}select{background:white;color:#173744}
+
+*{box-sizing:border-box}body{margin:0 auto;padding:24px 4%;max-width:1020px;background:#f6f6f0;color:#173634}h1{font: bold 38px Georgia;margin-bottom:10px}section{gap:10px}label{min-width:0;border:1px solid #c8d6cc;padding:16px}input{width:100%;font:14px system-ui}button,select,input::file-selector-button{min-height:46px;background:#125c53;color:white;touch-action:manipulation}select{background:white;color:#19443e;border:1px solid #cedbd6}#go{font-weight:bold;padding-inline:20px}button:disabled{display:none}#blink,#later{touch-action:none;user-select:none;-webkit-user-select:none}#key{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#key span{padding:5px 10px;background:white;border-radius:6px;font-size:14px}small{display:block;margin-top:12px}canvas{border-radius:5px}#status{margin:18px 0;font-size:15px}p{max-width:660px} @media(max-width:680px){label,#go{flex:1 0 100%}body{padding:16px}select,button{flex:auto;font-size:15px}h1{font-size:32px}label{padding:10px 14px}input{margin-top:3px}}
+
+#html{background:transparent;border:1px solid #125c53;color:#125c53;margin-top:20px}
+#blink:active,#later:active{background:#073832}
+.holds{display:flex;gap:8px;flex-wrap:nowrap}
+@media(max-width:680px){.holds{width:100%;order:2}.holds button{flex:1;white-space:nowrap;padding-inline:4px}}
+</style>
+<main id=app>
+<!--
+BSD Zero Clause License
+
+Copyright (c) 2026 Adam Colligan
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+-->
+<h1>Map Compare</h1><p>Choose two overlapping ISW maps at similar zoom. Your images stay on this device.</p>
+<section><label>1 &nbsp; Earlier map<input type=file accept="image/*" id=a></label><label>2 &nbsp; Later map<input type=file accept="image/*" id=b></label><button id=go>Compare</button></section>
+<div id=status aria-live=polite>If the picker won’t open, open this page in Chrome.</div>
+<section><select id=view aria-label="Display"><option>Highlight changes</option><option>Later</option><option>Earlier</option><option>Changes only</option><option>Paired close-ups</option></select><div class=holds><button id=blink disabled>Hold for earlier</button><button id=later disabled>Hold for later</button></div><button id=save disabled>Save PNG</button><select id=size aria-label="Detection threshold"><option value=26>Standard</option><option value=6>Fine</option><option value=110>Large changes</option></select></section>
+<div id=key></div><canvas id=out width=1 height=0></canvas>
+<small>Check that roads and towns stay still when switching dates. Each marker shows the dominant earlier → later fill in that patch. Mixed colors and stripes can be ambiguous. Colors describe the map only. Thin edges and tiny patches may be missed. Labels, water, hatching and map corrections can cause false positives. Confirm each change before publishing. Credit ISW and preserve the original basemap credits.</small><button id=html>Download HTML</button><small>Standalone copy of the tool, without your images or results.</small></main>
+<script>
+const originalPage='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Map Compare</title>'+document.getElementById('theme').outerHTML+'</head><body>'+document.getElementById('app').outerHTML+'<script>'+document.currentScript.textContent+'< /script></body></html>'.replace('< /','</');
+
+const $=id=>document.getElementById(id), out=$('out'),ctx=out.getContext('2d');
+function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
+function sample(img){
+ let w=1200,h=Math.round(img.height*w/img.width),g=surface(w,h);if(h>3200||h<180)throw Error('Use landscape or square map crops.');
+ g.drawImage(img,0,0,w,h);let d=g.getImageData(0,0,w,h).data,l=new Float32Array(w*h),c=new Int16Array(w*h),m=new Uint8Array(w*h);
+ for(let i=0;i<w*h;i++){let r=d[4*i],v=d[4*i+1],b=d[4*i+2];l[i]=(r+2*v+b)/4;c[i]=r-b;m[i]=r<115?0:b-r>32?1:r-b>37?(v-b>32?3:2):4}
+ return {w,h,l,c,m,img}
+}
+function register(A,B){
+ let best=Infinity,T,seed=12345,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pts=[];
+ for(let i=0;i<18000;i++){let x=~~(45+rand()*1110),y=~~(35+rand()*(B.h-90));pts.push([x-600,y-(B.h>>1),x+y*1200])}
+ function search(s,x,y,n){
+ let err=0,count=0;
+ for(let k=0;k<n;k++){let [u,v,j]=pts[k],p=Math.round(u*s+x+600),q=Math.round(v*s+y+(A.h>>1));if(p<8||p>=1192||q<8||q>=A.h-36)continue;
+ let i=p+1200*q;err+=Math.min(48,Math.abs(A.l[i]-B.l[j])+0.55*Math.abs(A.c[i]-B.c[j]));count++}
+ let score=err/count+2*(1-count/n);if(count>n*.52&&score<best){best=score;T=[s,x,y]}}
+ for(let s=.7;s<=1.401;s+=.05)for(let x=-360;x<=360;x+=24)for(let y=-288;y<=288;y+=24)search(s,x,y,1100);
+ for(let [ds,step,n] of [[.0125,6,2600],[.003,1.5,5000],[.00075,.375,10000],[.00025,.125,18000]]){
+ let [s,x,y]=T;best=Infinity;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)for(let k=-4;k<=4;k++)search(s+i*ds,x+j*step,y+k*step,n)}
+ return [...T,best]
+}
+const names=["","Blue","Pink","Yellow","Plain"],ink=["","#0059b3","#be0045","#985300","#374151"];let pair,boxes,mask,W,H;
+function compare(A,B){
+ let [s,x,y,err]=register(A,B);console.log(s,x,y,err);
+ if(err>8)throw Error('No reliable alignment. Check that both images show the same sector, zoom and map style.');
+ let dx=600+x-600*s,dy=(A.h>>1)+y-(B.h>>1)*s;
+ let X=Math.ceil(Math.max(0,-dx/s)),Y=Math.ceil(Math.max(0,-dy/s));
+ W=Math.floor(Math.min(1200,(1200-dx)/s))-X;H=Math.floor(Math.min(B.h-30,(A.h-30-dy)/s))-Y;
+ if(W<350||H<140)throw Error('Too little overlap.');
+ let old=surface(W,H),now=surface(W,H);
+ old.drawImage(A.img,(-dx/s-X),(-dy/s-Y),1200/s,A.h/s);now.drawImage(B.img,-X,-Y,1200,B.h);
+ pair=[old.canvas,now.canvas];out.width=W;out.height=H+48;
+ let dir=new Uint8Array(W*H);mask=new Uint8Array(W*H);boxes=[];
+ for(let v=4;v<H-4;v++)for(let u=4;u<W-4;u++){
+ let i=Math.round((u+X)*s+dx)+1200*Math.round((v+Y)*s+dy),j=u+X+1200*(v+Y),a=A.m[i],b=B.m[j];
+ if(!a||!b||a===b)continue;
+ let cnt=0;for(let o of [-2402,-2400,-2398,-2,2,2398,2400,2402])if(A.m[i+o]===a&&B.m[j+o]===b)cnt++;
+ if(cnt>=6){mask[v*W+u]=1;dir[v*W+u]=a*5+b}}
+ for(let i=0;i<mask.length;i++)if(mask[i]===1){
+ let list=[i],x1=W,x2=0,y1=H,y2=0;mask[i]=2;
+ for(let k=0;k<list.length;k++){let j=list[k],u=j%W,v=~~(j/W);x1=Math.min(x1,u);x2=Math.max(x2,u);y1=Math.min(y1,v);y2=Math.max(y2,v);
+ for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){let t=j+a*W+b;if(mask[t]===1){list.push(t);mask[t]=2}}}
+ let counts=new Uint32Array(25);for(let j of list)counts[dir[j]]++;let code=counts.indexOf(Math.max(...counts)),to=code%5,desc=names[Math.floor(code/5)]+" → "+names[to];boxes.push({desc,to,list,x1,x2,y1,y2})}
+ $('save').disabled=$('blink').disabled=$('later').disabled=false;draw()
+}
+function draw(mode=$('view').selectedIndex){
+ if(!pair)return;let hits=boxes.filter(o=>o.list.length>=+$('size').value);
+ $('status').textContent=hits.length+' candidate patches · Check alignment with “Hold for earlier”.';
+ 
+ $('key').innerHTML=hits.map((o,i)=>'<span style="border-left:5px solid '+ink[o.to]+'">'+(i+1)+' · '+o.desc+'</span>').join('');
+ if(mode===4){
+ let n=Math.min(hits.length,12);out.width=760;out.height=88+270*n;ctx.fillStyle='#113e50';ctx.fillRect(0,0,760,out.height);
+ ctx.fillStyle='white';ctx.font='bold 20px Arial';ctx.fillText('Earlier',16,28);ctx.fillText('Later',392,28);
+ hits.slice(0,n).forEach(({desc,x1,x2,y1,y2},k)=>{
+ let w=Math.min(W,H*1.42,Math.max(142,1.6*(x2-x1),2.3*(y2-y1))),h=w/1.42;
+ let x=Math.max(0,Math.min(W-w,(x1+x2)/2-w/2)),y=Math.max(0,Math.min(H-h,(y1+y2)/2-h/2));
+ for(let i=0;i<2;i++){let u=10+i*376,v=42+k*270;ctx.drawImage(pair[i],x,y,w,h,u,v,364,256);
+ ctx.fillStyle='#113e50';ctx.fillRect(u,v,196,30);ctx.font="bold 16px Arial";ctx.fillStyle='white';ctx.fillText((k+1)+"   "+desc,u+6,v+21,182)}
+ });
+ ctx.font='15px Arial';ctx.fillText('ISW  /  Esri | TomTom | Garmin | CGIAR | USGS | FAO | METI/NASA',12,out.height-15);
+ if(hits.length>12)$('status').textContent+=' Showing the first 12 patches.';
+ return
+ }
+ let cols=Math.max(1,Math.floor(W/195)),extra=(mode===0||mode===3)?Math.ceil(hits.length/cols)*27:0;out.width=W;out.height=H+48+extra;
+ ctx.fillStyle='#f2f5f6';ctx.fillRect(0,0,W,H);if(mode!==3)ctx.drawImage(pair[mode===2?0:1],0,0);
+ if(mode===0||mode===3){
+ ctx.fillStyle='#cb0078';for(let [num,{to,list,x1,x2,y1,y2}] of hits.entries()){
+ ctx.fillStyle=ink[to];for(let i of list)ctx.fillRect(i%W,~~(i/W),1,1);
+ if(mode===0||mode===3){ctx.beginPath();ctx.ellipse((x1+x2)/2,(y1+y2)/2,16+(x2-x1)*.68,16+(y2-y1)*.68,0,0,Math.PI*2);ctx.strokeStyle='white';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle=ink[to];ctx.lineWidth=3;ctx.stroke();let tx=Math.max(14,x1-26),ty=Math.max(14,y1-16);ctx.beginPath();ctx.arc(tx,ty,13,0,7);ctx.fill();ctx.fillStyle="white";ctx.font="bold 15px Arial";ctx.fillText(String(num+1),tx-5,ty+5);ctx.fillStyle="#cb0078"}}}
+ ctx.fillStyle='#113e50';ctx.fillRect(0,H,W,48+extra);ctx.fillStyle='white';ctx.font='bold 16px system-ui';ctx.fillText(['Later map  /  Possible fill changes','Later map','Earlier map','Possible shading changes only'][mode],12,H+20,W-24);ctx.font='13px system-ui';ctx.fillText('Source: ISW  •  Esri | TomTom | Garmin | CGIAR | USGS | FAO | METI/NASA',12,H+39,W-24);if(extra){ctx.font="bold 15px Arial";hits.forEach((o,i)=>ctx.fillText((i+1)+"   "+o.desc,12+(i%cols)*W/cols,H+64+27*Math.floor(i/cols),W/cols-15))}
+}
+function reset(){$("key").innerHTML="";pair=null;out.height=0;$('save').disabled=$('blink').disabled=$('later').disabled=true;$('status').textContent='Select both maps, then compare.'}
+$('a').onchange=$('b').onchange=reset;
+$('go').onclick=async()=>{reset();$('status').textContent='Aligning…';$('view').selectedIndex=0;try{let files=['a','b'].map(id=>$(id).files[0]);if(files.includes(undefined))throw Error('Select both images first.');let imgs=await Promise.all(files.map(f=>createImageBitmap(f)));await new Promise(r=>setTimeout(r,50));try{compare(...imgs.map(sample))}finally{imgs.forEach(im=>im.close())}}catch(e){reset();$('status').textContent=e.message}};
+$('view').onchange=$('size').onchange=()=>draw();
+for(const [id,mode] of [['blink',2],['later',1]]){
+ const button=$(id)
+ let held=false
+ const start=()=>{if(!held&&pair){held=true;draw(mode)}}
+ const stop=()=>{if(held){held=false;draw()}}
+ button.onpointerdown=e=>{if(e.button!==0)return;button.setPointerCapture(e.pointerId);start()}
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=button.onblur=stop
+ button.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();start()}}
+ button.onkeyup=e=>{if(e.key===' '||e.key==='Enter')stop()}
+ button.oncontextmenu=e=>e.preventDefault()
+ window.addEventListener('blur',stop)
+}
+$('html').onclick=()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([originalPage],{type:'text/html;charset=utf-8'}))
+ link.download='MapCompare.html'
+ document.body.append(link);link.click();link.remove()
+ setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+}
+$('save').onclick=()=>{let a=document.createElement('a');a.download='map-comparison.png';out.toBlob(blob=>{a.href=URL.createObjectURL(blob);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)})}
+</script>
