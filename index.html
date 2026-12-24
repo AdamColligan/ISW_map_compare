@@ -10,6 +10,23 @@ h1{margin:0;letter-spacing:-1px}p{margin:6px 0 16px}section{display:flex;flex-wr
 #blink:active,#later:active{background:#073832}
 .holds{display:flex;gap:8px;flex-wrap:nowrap}
 @media(max-width:680px){.holds{width:100%;order:2}.holds button{flex:1;white-space:nowrap;padding-inline:4px}}
+
+[hidden]{display:none!important}
+h1{letter-spacing:-.03em;margin:0 0 8px}a{color:#0b6259;text-underline-offset:3px}
+nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:18px 0 8px}
+nav strong{font: bold 21px Georgia}
+#examples{margin:20px 0 12px;border-top:1px solid #c8d6cc}
+#examples p{font-size:14px;color:#48625e;max-width:none;margin-bottom:12px}
+#sectors{display:flex;gap:6px;flex-wrap:wrap}
+#sectors a,#share{border:1px solid #9ebcb4;background:#fff;text-decoration:none;color:#154f48;padding:10px 13px;border-radius:7px;font-size:15px;min-height:44px}
+#sectors a[aria-current],#sectors a:hover{background:#125c53;color:white;border-color:#125c53}
+details{border-block:1px solid #c8d6cc;margin:16px 0}summary{cursor:pointer;padding:13px 0;font-weight:600}
+#status{margin:12px 0;font-size:14px}#controls{margin:8px 0}
+#page{position:relative}#wipe{position:absolute;inset:0 0 auto;touch-action:pan-y;cursor:ew-resize;user-select:none}
+#wipe:focus-visible{outline:3px solid #e39826}
+#key{margin:10px 0}#key:empty{display:none}
+#foot{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+@media(max-width:680px){h1{font-size:30px}#sectors a{flex:auto;text-align:center;padding:10px 8px}#controls{gap:6px}#controls select{min-width:0;max-width:100%}#share{font-size:14px}nav strong{font-size:19px}#examples{margin-top:10px}}
 </style>
 <main id=app>
 <!--
@@ -28,12 +45,19 @@ LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
 OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 -->
-<h1>Map Compare</h1><p>Choose two overlapping ISW maps at similar zoom. Your images stay on this device.</p>
-<section><label>1 &nbsp; Earlier map<input type=file accept="image/*" id=a></label><label>2 &nbsp; Later map<input type=file accept="image/*" id=b></label><button id=go>Compare</button></section>
+<h1>Map Compare</h1>
+<p>Compare two ISW maps. Drag across the map to reveal the earlier or later view, or highlight changes in shading.</p>
+<div id=examples hidden>
+<nav><strong id=issue>Weekly update #155</strong><button id=share>Copy comparison link</button></nav>
+<p><span id=credit>24 December 2026 · <a href="https://khorne209.substack.com/p/russia-attempts-large-scale-armored">Original report</a> · </span>Maps by the <a href="https://storymaps.arcgis.com/stories/36a7f6a6f5a9448496de641cf64bd375">Institute for the Study of War</a></p>
+<div id=sectors role=group aria-label="Map examples"></div></div>
+<details id=own open><summary>Compare your own maps</summary>
+<p>Choose overlapping screenshots at similar zoom. Your files stay on this device.</p>
+<section><label>1 &nbsp; Earlier map<input type=file accept="image/*" id=a></label><label>2 &nbsp; Later map<input type=file accept="image/*" id=b></label><button id=go>Compare</button></section></details>
 <div id=status aria-live=polite>If the picker won’t open, open this page in Chrome.</div>
-<section><select id=view aria-label="Display"><option>Highlight changes</option><option>Later</option><option>Earlier</option><option>Changes only</option><option>Paired close-ups</option></select><div class=holds><button id=blink disabled>Hold for earlier</button><button id=later disabled>Hold for later</button></div><button id=save disabled>Save PNG</button><select id=size aria-label="Detection threshold"><option value=26>Standard</option><option value=6>Fine</option><option value=110>Large changes</option></select></section>
-<div id=key></div><canvas id=out width=1 height=0></canvas>
-<small>Check that roads and towns stay still when switching dates. Each marker shows the dominant earlier → later fill in that patch. Mixed colors and stripes can be ambiguous. Colors describe the map only. Thin edges and tiny patches may be missed. Labels, water, hatching and map corrections can cause false positives. Confirm each change before publishing. Credit ISW and preserve the original basemap credits.</small><button id=html>Download HTML</button><small>Standalone copy of the tool, without your images or results.</small></main>
+<section id=controls hidden><select id=view aria-label="Display"><option>Highlight changes</option><option>Later</option><option>Earlier</option><option>Changes only</option><option>Paired close-ups</option><option>Swipe to compare</option></select><div class=holds><button id=blink disabled>Hold for earlier</button><button id=later disabled>Hold for later</button></div><button id=save disabled>Save PNG</button><select id=size aria-label="Detection threshold"><option value=26>Standard</option><option value=6>Fine</option><option value=110>Large changes</option></select></section>
+<div id=page><canvas id=out width=1 height=0></canvas><div id=wipe hidden role=slider tabindex=0 aria-label="Percentage showing the earlier map" aria-valuemin=0 aria-valuemax=100 aria-valuenow=50></div></div><div id=key></div>
+<small>Check that roads and towns stay still when switching dates. Each marker shows the dominant earlier → later fill in that patch. Mixed colors and stripes can be ambiguous. Colors describe the map only. Thin edges and tiny patches may be missed. Labels, water, hatching and map corrections can cause false positives. Confirm each change before publishing. Credit ISW and preserve the original basemap credits.</small><div id=foot><button id=html>Download HTML</button><small>Standalone copy of the tool, for local images. Report examples require the online version.</small></div></main>
 <script>
 const originalPage='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Map Compare</title>'+document.getElementById('theme').outerHTML+'</head><body>'+document.getElementById('app').outerHTML+'<script>'+document.currentScript.textContent+'< /script></body></html>'.replace('< /','</');
 
@@ -59,8 +83,8 @@ function register(A,B){
  return [...T,best]
 }
 const names=["","Blue","Pink","Yellow","Plain"],ink=["","#0059b3","#be0045","#985300","#374151"];let pair,boxes,mask,W,H;
-function compare(A,B){
- let [s,x,y,err]=register(A,B);console.log(s,x,y,err);
+function compare(A,B,fit){
+ let [s,x,y,err]=fit||register(A,B);
  if(err>8)throw Error('No reliable alignment. Check that both images show the same sector, zoom and map style.');
  let dx=600+x-600*s,dy=(A.h>>1)+y-(B.h>>1)*s;
  let X=Math.ceil(Math.max(0,-dx/s)),Y=Math.ceil(Math.max(0,-dy/s));
@@ -80,11 +104,16 @@ function compare(A,B){
  for(let k=0;k<list.length;k++){let j=list[k],u=j%W,v=~~(j/W);x1=Math.min(x1,u);x2=Math.max(x2,u);y1=Math.min(y1,v);y2=Math.max(y2,v);
  for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){let t=j+a*W+b;if(mask[t]===1){list.push(t);mask[t]=2}}}
  let counts=new Uint32Array(25);for(let j of list)counts[dir[j]]++;let code=counts.indexOf(Math.max(...counts)),to=code%5,desc=names[Math.floor(code/5)]+" → "+names[to];boxes.push({desc,to,list,x1,x2,y1,y2})}
- $('save').disabled=$('blink').disabled=$('later').disabled=false;draw()
+ $('controls').hidden=false;$('save').disabled=$('blink').disabled=$('later').disabled=false;draw()
 }
+let split=.5,active='',generation=0;
 function draw(mode=$('view').selectedIndex){
  if(!pair)return;let hits=boxes.filter(o=>o.list.length>=+$('size').value);
- $('status').textContent=hits.length+' candidate patches · Check alignment with “Hold for earlier”.';
+ $('status').textContent=(active?reports[active].title+' · ':'')+(mode===5?'Drag the divider or hold either date button.':hits.length+' possible change'+(hits.length===1?'':'s')+' at this threshold.');
+ $('wipe').hidden=mode!==5;
+ $('size').hidden=[1,2,5].includes($('view').selectedIndex);
+ $('key').hidden=mode===5||mode===1||mode===2;
+ if(mode===5){paintSwipe();return}
  
  $('key').innerHTML=hits.map((o,i)=>'<span style="border-left:5px solid '+ink[o.to]+'">'+(i+1)+' · '+o.desc+'</span>').join('');
  if(mode===4){
@@ -108,9 +137,95 @@ function draw(mode=$('view').selectedIndex){
  if(mode===0||mode===3){ctx.beginPath();ctx.ellipse((x1+x2)/2,(y1+y2)/2,16+(x2-x1)*.68,16+(y2-y1)*.68,0,0,Math.PI*2);ctx.strokeStyle='white';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle=ink[to];ctx.lineWidth=3;ctx.stroke();let tx=Math.max(14,x1-26),ty=Math.max(14,y1-16);ctx.beginPath();ctx.arc(tx,ty,13,0,7);ctx.fill();ctx.fillStyle="white";ctx.font="bold 15px Arial";ctx.fillText(String(num+1),tx-5,ty+5);ctx.fillStyle="#cb0078"}}}
  ctx.fillStyle='#113e50';ctx.fillRect(0,H,W,48+extra);ctx.fillStyle='white';ctx.font='bold 16px system-ui';ctx.fillText(['Later map  /  Possible fill changes','Later map','Earlier map','Possible shading changes only'][mode],12,H+20,W-24);ctx.font='13px system-ui';ctx.fillText('Source: ISW  •  Esri | TomTom | Garmin | CGIAR | USGS | FAO | METI/NASA',12,H+39,W-24);if(extra){ctx.font="bold 15px Arial";hits.forEach((o,i)=>ctx.fillText((i+1)+"   "+o.desc,12+(i%cols)*W/cols,H+64+27*Math.floor(i/cols),W/cols-15))}
 }
-function reset(){$("key").innerHTML="";pair=null;out.height=0;$('save').disabled=$('blink').disabled=$('later').disabled=true;$('status').textContent='Select both maps, then compare.'}
-$('a').onchange=$('b').onchange=reset;
-$('go').onclick=async()=>{reset();$('status').textContent='Aligning…';$('view').selectedIndex=0;try{let files=['a','b'].map(id=>$(id).files[0]);if(files.includes(undefined))throw Error('Select both images first.');let imgs=await Promise.all(files.map(f=>createImageBitmap(f)));await new Promise(r=>setTimeout(r,50));try{compare(...imgs.map(sample))}finally{imgs.forEach(im=>im.close())}}catch(e){reset();$('status').textContent=e.message}};
+function paintSwipe(){
+ if(out.width!==W||out.height!==H+48){out.width=W;out.height=H+48}
+ const x=Math.round(split*W),g=$('wipe')
+ g.style.height=100*H/(H+48)+'%'
+ g.setAttribute('aria-valuenow',Math.round(split*100))
+ ctx.drawImage(pair[1],0,0)
+ if(x)ctx.drawImage(pair[0],0,0,x,H,0,0,x,H)
+ ctx.fillStyle='#163d40';ctx.fillRect(x-4,0,8,H);ctx.fillStyle='white';ctx.fillRect(x-2,0,4,H)
+ ctx.beginPath();ctx.arc(x,H/2,31,0,Math.PI*2);ctx.fillStyle='#123f3f';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=3;ctx.stroke()
+ ctx.fillStyle='white';ctx.font='bold 32px system-ui';ctx.textAlign='center';ctx.fillText('‹ ›',x,H/2+10)
+ ctx.font='bold 23px system-ui'
+ for(const [t,u] of [['Earlier',78],['Later',W-78]]){
+ if((t==='Earlier'&&x<150)||(t==='Later'&&W-x<150))continue
+ ctx.fillStyle='#123f3fee';ctx.fillRect(u-64,14,128,44);ctx.fillStyle='white';ctx.fillText(t,u,44)
+ }
+ ctx.textAlign='left';ctx.fillStyle='#113e50';ctx.fillRect(0,H,W,48);ctx.fillStyle='white';ctx.font='bold 16px system-ui';ctx.fillText((active?reports[active].title+'  /  ':'')+'Earlier (left) and later (right)',12,H+20,W-24);ctx.font='13px system-ui';ctx.fillText('ISW  •  Esri | TomTom | Garmin | CGIAR | USGS | FAO | METI/NASA',12,H+39,W-24)
+}
+function moveSplit(v){split=Math.max(0,Math.min(1,v));paintSwipe()}
+const wipe=$('wipe')
+function drag(e){const r=wipe.getBoundingClientRect();moveSplit((e.clientX-r.left)/r.width)}
+wipe.onpointerdown=e=>{wipe.setPointerCapture(e.pointerId);drag(e)}
+wipe.onpointermove=e=>{if(wipe.hasPointerCapture(e.pointerId))drag(e)}
+wipe.onkeydown=e=>{const steps={ArrowLeft:split-.025,ArrowRight:split+.025,Home:0,End:1};if(Object.hasOwn(steps,e.key)){e.preventDefault();moveSplit(steps[e.key])}}
+function reset(){generation++;$('controls').hidden=$('wipe').hidden=true;split=.5;$("key").innerHTML="";pair=null;out.height=0;$('save').disabled=$('blink').disabled=$('later').disabled=true;$('status').textContent='Select both maps, then compare.'}
+const reports={
+ '155-kupiansk':{title:'Kupiansk',file:'kupi',fit:[1.07975,-88.125,15.5,1.5]},
+ '155-lyman':{title:'Lyman',file:'lym',fit:[1.00675,-44.25,-3.375,1.95]},
+ '155-kostiantynivka':{title:'Kostiantynivka',file:'kost',fit:[1.01775,84.875,-55.5,2.88]},
+ '155-velyka-novosilka':{title:'Velyka Novosilka',file:'vely',fit:[1.026,7.25,-65.125,2.17]},
+ '155-preobrazhenka':{title:'Preobrazhenka',file:'preo',fit:[1.0205,-18.375,-10.375,2.2]}
+}
+const hosted=/^https?:$/.test(location.protocol)
+function selectSource(id){
+ active=id
+ $('share').hidden=!id
+ const extra=reports[id]?.extra
+ $('issue').textContent='Weekly update #'+(extra?id.split('-')[0]:'155')
+ $('credit').hidden=!!extra
+ $('sectors').hidden=!!extra
+ for(const a of $('sectors').children){
+ if(a.hash==='#'+id)a.setAttribute('aria-current','true')
+ else a.removeAttribute('aria-current')
+ }
+}
+async function run(id){
+ reset();selectSource(id)
+ const seq=generation,report=reports[id]
+ $('view').selectedIndex=report?5:0
+ $('status').textContent=report?'Loading '+report.title+'…':'Aligning…'
+ let imgs=[]
+ try{
+ const files=report?await Promise.all(['old','new'].map(async date=>{
+ const response=await fetch('examples/'+id.split('-')[0]+'/'+report.file+'-'+date+'.png')
+ if(!response.ok)throw Error('Map unavailable')
+ return response.blob()
+ })):[$('a').files[0],$('b').files[0]]
+ if(files.some(f=>!f))throw Error('Select both images first.')
+ for(const file of files)imgs.push(await createImageBitmap(file))
+ if(seq===generation)compare(...imgs.map(sample),report?.fit)
+ }catch(e){if(seq===generation){reset();$('status').textContent=report?'Could not load or align this pair. Check the link or choose your own maps.':e.message}}
+ finally{imgs.forEach(im=>im.close())}
+}
+function localMode(){if(active&&hosted)history.replaceState(null,'',location.pathname+location.search);selectSource('');reset()}
+$('a').onchange=$('b').onchange=localMode
+$('go').onclick=()=>{localMode();run('')}
+if(hosted){
+ $('examples').hidden=false
+ for(const [id,r] of Object.entries(reports)){
+ const a=document.createElement('a');a.href='#'+id;a.textContent=r.title
+ a.onclick=e=>{if(location.hash===a.hash&&!e.ctrlKey&&!e.metaKey){e.preventDefault();run(id)}}
+ $('sectors').append(a)
+ }
+ const route=()=>{
+  const id=location.hash.slice(1)
+  const match=/^([0-9]{1,6})-([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(id)
+  if(match&&id.length<=80&&!Object.hasOwn(reports,id)){
+   const title=match[2].split('-').map(word=>word[0].toUpperCase()+word.slice(1)).join(' ')
+   reports[id]={title,file:match[2],extra:true}
+  }
+  $('own').open=false
+  run(Object.hasOwn(reports,id)?id:Object.keys(reports)[0])
+ }
+ window.addEventListener('hashchange',route);route()
+ $('share').onclick=async()=>{
+ const url=location.href.split('#')[0]+'#'+active
+ try{await navigator.clipboard.writeText(url);$('share').textContent='Link copied';setTimeout(()=>$('share').textContent='Copy comparison link',1700)}
+ catch{window.prompt('Copy comparison link',url)}
+ }
+}
 $('view').onchange=$('size').onchange=()=>draw();
 for(const [id,mode] of [['blink',2],['later',1]]){
  const button=$(id)
