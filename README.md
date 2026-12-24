@@ -6,7 +6,7 @@ Compare two screenshots of the same area from the [Institute for the Study of Wa
 
 The five pairs in [examples/155](examples/155) are the original PNG screenshots from [Ukraine Weekly Update #155](https://khorne209.substack.com/p/russia-attempts-large-scale-armored), published December 24, 2026. The screenshot filenames have been shortened. The map imagery and underlying data are excluded from the software license.
 
-On the hosted page, select a sector, drag the divider or use the arrow keys. Choose **Highlight changes** to find subtle differences. **Copy comparison link** gives a URL for that sector. The comparison opens in swipe mode. The five examples use saved alignment parameters. Local images stay in your browser.
+The page opens in **Highlight changes**. Switching sectors or choosing your own pair keeps the current display mode. In **Swipe to compare**, drag the divider or use the arrow keys. **Copy comparison link** shares the sector and opens it in the default view. The five examples use saved alignment parameters. Local images stay in your browser.
 
 ## Link a future report without editing code
 
